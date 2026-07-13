@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ລະບົບກວດບົດເສັງ (ດ້ວຍ AI)</title>
+    
+    <!-- ໂຫຼດ Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- ໂຫຼດ Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- ໂຫຼດ html2canvas ສຳລັບສົ່ງອອກຮູບພາບ -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <!-- ໂຫຼດຟອນ Noto Sans Lao -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans Lao', sans-serif;
+            background-color: #f9fafb;
+        }
+    </style>
+</head>
+<body class="text-gray-800 p-4 md:p-8 min-h-screen">
+
+    <div id="export-container" class="max-w-4xl mx-auto p-4 bg-gray-50 rounded-xl">
+        
+        <!-- Header Section -->
+        <header class="bg-white rounded-2xl shadow-sm p-6 mb-8 border border-gray-100 flex flex-col md:flex-row items-center justify-between">
+            <div class="flex items-center gap-4 mb-4 md:mb-0">
+                <div class="p-3 bg-blue-100 rounded-full text-blue-600">
+                    <i data-lucide="book-open" class="w-8 h-8"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">ລະບົບກວດບົດເສັງ (ດ້ວຍ AI)</h1>
+                    <p class="text-gray-500">ວິຊາ: ຄະນິດສາດ ຊັ້ນ ມ.3 • ສະຫຼຸບຜົນການກວດສອບ</p>
+                </div>
+            </div>
+            
+            <div class="flex flex-col sm:flex-row items-center gap-3">
+                <!-- ປ້າຍສະແດງຈຳນວນຂໍ້ຜິດ -->
+                <div id="error-badge" class="bg-red-50 border border-red-100 px-4 py-2 rounded-xl flex items-center gap-2" style="display: none;">
+                    <i data-lucide="alert-circle" class="text-red-500 w-5 h-5"></i>
+                    <span id="error-count" class="font-semibold text-red-700">ພົບຂໍ້ຜິດ 0 ຂໍ້</span>
+                </div>
+                
+                <div id="export-btn-container" class="flex gap-2">
+                    <input type="file" id="file-input" accept="image/*" multiple class="hidden" />
+                    
+                    <button id="upload-btn" class="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-xl font-medium transition-colors disabled:bg-green-400">
+                        <i data-lucide="upload" class="w-5 h-5" id="upload-icon"></i>
+                        <span class="hidden sm:inline" id="upload-text">ອັບໂຫຼດຮູບໃໝ່</span>
+                    </button>
+
+                    <button id="export-btn" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl font-medium transition-colors disabled:bg-blue-400 disabled:opacity-50">
+                        <i data-lucide="download" class="w-5 h-5" id="export-icon"></i>
+                        <span class="hidden sm:inline" id="export-text">ສົ່ງອອກເປັນຮູບ</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ຂໍ້ຄວາມແຈ້ງເຕືອນ Error ຈາກລະບົບ -->
+        <div id="error-message-container" class="mb-6 bg-red-100 border border-red-200 text-red-700 px-4 py-3 rounded-xl flex items-center gap-2" style="display: none;">
+            <i data-lucide="alert-circle" class="w-5 h-5"></i>
+            <p id="error-message-text"></p>
+        </div>
+
+        <!-- Uploaded Images Preview -->
+        <div id="image-preview-container" class="mb-8 p-4 bg-white rounded-2xl shadow-sm border border-gray-100" style="display: none;">
+            <h3 class="text-sm font-semibold text-gray-500 mb-3 flex items-center gap-2">
+                <i data-lucide="image" class="w-4 h-4"></i> <span id="image-count-text">ຮູບພາບທີ່ກຳລັງກວດສອບ (0)</span>
+            </h3>
+            <div id="image-preview-list" class="flex flex-wrap gap-4">
+                <!-- ຮູບພາບຈະຖືກສະແດງຢູ່ບ່ອນນີ້ -->
+            </div>
+        </div>
+
+        <!-- List of Wrong Answers (Main Content) -->
+        <div id="answers-container" class="space-y-6">
+            <!-- ຂໍ້ມູນຈະຖືກ Render ຢູ່ບ່ອນນີ້ -->
+        </div>
+
+        <!-- Footer -->
+        <div id="footer-note" class="mt-8 text-center text-gray-400 text-sm">
+            <p>ໝາຍເຫດ: ຂໍ້ທີ່ບໍ່ໄດ້ສະແດງໃນນີ້ ແມ່ນນັກຮຽນຕອບຖືກຕ້ອງແລ້ວ ຫຼື AI ບໍ່ພົບເຄື່ອງໝາຍຜິດ.</p>
+        </div>
+
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- ຕົວປ່ຽນສະຖານະ (State) ---
+        let wrongAnswers = [
+            {
+                id: 1,
+                question: "ສໍານວນ (a+b)² - (a-b)² ມີຄ່າເທົ່າກັບເທົ່າໃດ?",
+                student: "ຄ. 2a² - 2b²",
+                correct: "ງ. 4ab",
+                explanation: "ແຈກຢາຍເອກະຜົນຄວນຈື່:\n• ຂັ້ນຕອນທີ 1: (a+b)² = a² + 2ab + b²\n• ຂັ້ນຕອນທີ 2: (a-b)² = a² - 2ab + b²\n• ຂັ້ນຕອນທີ 3: ເອົາມາລົບກັນ (a² + 2ab + b²) - (a² - 2ab + b²)\n• ຂັ້ນຕອນທີ 4: ເປີດວົງເລັບ a² + 2ab + b² - a² + 2ab - b²\n• ຂັ້ນຕອນທີ 5: ຄັດຈ້ອນຈະເຫຼືອ 4ab"
+            },
+            {
+                id: 4,
+                question: "ຂໍ້ໃດແມ່ນສໍາປະສິດກໍານົດຂອງສົມຜົນເສັ້ນຊື່ 4x + 2y - 5 = 0?",
+                student: "ຄ. 4",
+                correct: "ກ. -2",
+                explanation: "ຕ້ອງປ່ຽນຮູບຮ່າງເປັນ y = ax + b ກ່ອນ: 2y = -4x + 5 ➔ y = -2x + 5/2. ດັ່ງນັ້ນ ສໍາປະສິດກໍານົດ (a) ແມ່ນ -2."
+            },
+            {
+                id: 5,
+                question: "ຮາກຂັ້ນສອງຂອງ -64 (√-64) ມີຄ່າເທົ່າກັບເທົ່າໃດ?",
+                student: "ຂ. -8",
+                correct: "ງ. ຄິດໄລ່ບໍ່ໄດ້",
+                explanation: "ໃນລະດັບມັດທະຍົມຕົ້ນ (ກຸ່ມຈໍານວນຈິງ), ບໍ່ສາມາດຄິດໄລ່ຮາກຂັ້ນສອງຂອງຈໍານວນລົບໄດ້."
+            },
+            {
+                id: 8,
+                question: "ຮູບສາມແຈ ABC ສາກຢູ່ A. ມີຂ້າງ [BC]=5cm ແລະ [AC]=4cm ແລ້ວ ຂ້າງ [AB] ມີຄວາມຍາວເທົ່າໃດ?",
+                student: "ຂ. 4",
+                correct: "ກ. 3",
+                explanation: "ນໍາໃຊ້ຫຼັກເກນປີຕາກໍ (BC ແມ່ນຂ້າງກົງສາກ):\n1) ສູດ: BC² = AB² + AC²\n2) ແທນຄ່າ: 5² = AB² + 4²\n3) ຄິດໄລ່: 25 = AB² + 16\n4) ຍ້າຍຂ້າງ: AB² = 25 - 16 = 9\n5) ຖອນຮາກ: AB = 3"
+            },
+            {
+                id: 9,
+                question: "ຖ້າສົມຜົນເສັ້ນຊື່ y = ax + b ມີສໍາປະສິດກໍານົດລວງເທົ່າ 2 ແລະ ຜ່ານເມັດ (3;5) ແລ້ວ ຂໍ້ໃດແມ່ນຄ່າຂອງ b?",
+                student: "ກ. -2",
+                correct: "ຄ. -1",
+                explanation: "ແທນ a=2 ຈະໄດ້ y = 2x + b. ເອົາເມັດ (3;5) ແທນໃສ່: 5 = 2(3) + b ➔ 5 = 6 + b ➔ b = -1."
+            },
+            {
+                id: 11,
+                question: "ຂໍ້ໃດແມ່ນຕໍາລາທີ່ມີສອງເສັ້ນສະແດງທີ່ຕັ້ງສາກກັນ?",
+                student: "ຄ. y = 3x - 1 ແລະ y = 3x + 2",
+                correct: "ຂ. y = -6 ແລະ x = 5",
+                explanation: "ຂໍ້ ຄ ແມ່ນເສັ້ນຊື່ຂະໜານກັນ (a1 = a2 = 3). ສ່ວນຂໍ້ ຂ ແມ່ນການຕັດກັນຂອງເສັ້ນຊື່ນອນ (y=-6) ແລະ ເສັ້ນຊື່ຕັ້ງ (x=5) ເຊິ່ງຕັ້ງສາກກັນສະເໝີ."
+            },
+            {
+                id: 12,
+                question: "ການຄັດຈ້ອນສໍານວນ (m² - 2m - 3) / (m - 3) ມີຄ່າເທົ່າກັບເທົ່າໃດ?",
+                student: "ຂ. m - 1",
+                correct: "ຄ. m + 1",
+                explanation: "ແຍກສ່ວນຄູນຈໍານວນພູດ: (m - 3)(m + 1). ເມື່ອຫານໃຫ້ (m - 3) ຈະເຫຼືອພຽງແຕ່ m + 1."
+            }
+        ];
+        let imagesList = [];
+        let isAnalyzingState = false;
+        let isExportingState = false;
+        let errorMessage = null;
+
+        // --- ອ້າງອີງເຖິງ DOM Elements ---
+        const uiAnswersContainer = document.getElementById('answers-container');
+        const uiErrorBadge = document.getElementById('error-badge');
+        const uiErrorCount = document.getElementById('error-count');
+        const uiUploadBtn = document.getElementById('upload-btn');
+        const uiUploadIcon = document.getElementById('upload-icon');
+        const uiUploadText = document.getElementById('upload-text');
+        const uiExportBtn = document.getElementById('export-btn');
+        const uiExportIcon = document.getElementById('export-icon');
+        const uiExportText = document.getElementById('export-text');
+        const uiFileInput = document.getElementById('file-input');
+        const uiErrorMessageContainer = document.getElementById('error-message-container');
+        const uiErrorMessageText = document.getElementById('error-message-text');
+        const uiImagePreviewContainer = document.getElementById('image-preview-container');
+        const uiImagePreviewList = document.getElementById('image-preview-list');
+        const uiImageCountText = document.getElementById('image-count-text');
+        const uiFooterNote = document.getElementById('footer-note');
+
+        // --- ຟັງຊັນການ Render UI ---
+        function renderUI() {
+            // Render ປ້າຍແຈ້ງເຕືອນຂໍ້ຜິດ
+            if (!isAnalyzingState && wrongAnswers.length > 0) {
+                uiErrorBadge.style.display = 'flex';
+                uiErrorCount.textContent = `ພົບຂໍ້ຜິດ ${wrongAnswers.length} ຂໍ້`;
+            } else {
+                uiErrorBadge.style.display = 'none';
+            }
+
+            // Render ຂໍ້ຄວາມແຈ້ງເຕືອນລະບົບ
+            if (errorMessage) {
+                uiErrorMessageContainer.style.display = 'flex';
+                uiErrorMessageText.textContent = errorMessage;
+            } else {
+                uiErrorMessageContainer.style.display = 'none';
+            }
+
+            // Render ປຸ່ມອັບໂຫຼດ
+            uiUploadBtn.disabled = isAnalyzingState;
+            if (isAnalyzingState) {
+                uiUploadIcon.outerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin" id="upload-icon"></i>';
+                uiUploadText.textContent = 'ກຳລັງອ່ານ...';
+            } else {
+                uiUploadIcon.outerHTML = '<i data-lucide="upload" class="w-5 h-5" id="upload-icon"></i>';
+                uiUploadText.textContent = 'ອັບໂຫຼດຮູບໃໝ່';
+            }
+
+            // Render ປຸ່ມສົ່ງອອກ
+            uiExportBtn.disabled = isExportingState || isAnalyzingState || wrongAnswers.length === 0;
+            if (isExportingState) {
+                uiExportIcon.outerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin" id="export-icon"></i>';
+                uiExportText.textContent = 'ກຳລັງສ້າງ...';
+            } else {
+                uiExportIcon.outerHTML = '<i data-lucide="download" class="w-5 h-5" id="export-icon"></i>';
+                uiExportText.textContent = 'ສົ່ງອອກເປັນຮູບ';
+            }
+
+            // Render ຮູບຕົວຢ່າງ
+            if (imagesList.length > 0) {
+                uiImagePreviewContainer.style.display = 'block';
+                uiImageCountText.textContent = `ຮູບພາບທີ່ກຳລັງກວດສອບ (${imagesList.length})`;
+                uiImagePreviewList.innerHTML = imagesList.map((img, idx) => `
+                    <div class="relative group">
+                        <img src="${img.dataUrl}" alt="Uploaded ${idx}" class="h-24 w-auto rounded-lg border border-gray-200 object-cover" />
+                        <button onclick="removeImage(${idx})" class="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-sm">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `).join('');
+            } else {
+                uiImagePreviewContainer.style.display = 'none';
+            }
+
+            // Render ເນື້ອຫາຫຼັກ (ລາຍການຂໍ້ຜິດ)
+            let htmlContent = '';
+            if (isAnalyzingState) {
+                htmlContent = `
+                    <div class="py-20 flex flex-col items-center justify-center text-gray-500 bg-white rounded-2xl border border-gray-100 shadow-sm">
+                        <i data-lucide="loader-2" class="animate-spin mb-4 text-blue-500 w-12 h-12"></i>
+                        <p class="text-lg font-medium text-gray-700">AI ກຳລັງກວດສອບບົດເສັງ...</p>
+                        <p class="text-sm mt-2">ອາດໃຊ້ເວລາຈັກໜ່ອຍ ຂຶ້ນກັບຄວາມລະອຽດຂອງຮູບພາບ</p>
+                    </div>
+                `;
+            } else if (wrongAnswers.length === 0 && imagesList.length > 0 && !errorMessage) {
+                htmlContent = `
+                    <div class="py-20 flex flex-col items-center justify-center text-gray-400 bg-white rounded-2xl border-2 border-dashed border-gray-200 shadow-sm">
+                        <i data-lucide="check-circle-2" class="mb-4 text-green-400 w-12 h-12"></i>
+                        <p class="text-lg text-gray-600 font-medium">ບໍ່ພົບຂໍ້ຜິດພາດໃນຮູບພາບນີ້</p>
+                        <p class="text-sm mt-1">ນັກຮຽນອາດຈະຕອບຖືກໝົດທຸກຂໍ້ແລ້ວ!</p>
+                    </div>
+                `;
+            } else {
+                htmlContent = wrongAnswers.map((item, index) => {
+                    const cleanQuestion = item.question.replace(/^ຂໍ້ທີ່\s*\d+\.?\s*|^ຂໍ້\s*\d+\.?\s*/, '');
+                    return `
+                        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden transition-all hover:shadow-md mb-6">
+                            
+                            <div class="p-5 border-b border-gray-100 bg-gray-50/50 flex items-start gap-3">
+                                <div class="bg-blue-600 text-white px-3 py-1 rounded-lg font-bold whitespace-nowrap text-sm mt-0.5 shadow-sm">
+                                    ຂໍ້ທີ ${item.id}
+                                </div>
+                                <h3 class="text-lg font-semibold text-gray-800 leading-relaxed">
+                                    ${cleanQuestion}
+                                </h3>
+                            </div>
+                            
+                            <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <!-- Student's Answer -->
+                                <div class="flex items-start gap-3 p-4 bg-red-50/50 rounded-xl border border-red-100">
+                                    <i data-lucide="x-circle" class="text-red-500 shrink-0 mt-0.5 w-6 h-6"></i>
+                                    <div>
+                                        <p class="text-sm text-red-800 font-medium mb-1">ນັກຮຽນເລືອກ (ຜິດ)</p>
+                                        <p class="text-lg text-gray-900">${item.student}</p>
+                                    </div>
+                                </div>
+
+                                <!-- Correct Answer -->
+                                <div class="flex items-start gap-3 p-4 bg-green-50/50 rounded-xl border border-green-100">
+                                    <i data-lucide="check-circle-2" class="text-green-500 shrink-0 mt-0.5 w-6 h-6"></i>
+                                    <div>
+                                        <p class="text-sm text-green-800 font-medium mb-1">ຄໍາຕອບທີ່ຖືກຕ້ອງ ✔️</p>
+                                        <p class="text-lg font-bold text-gray-900">${item.correct}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Explanation -->
+                            <div class="px-5 pb-5">
+                                <div class="bg-blue-50/50 rounded-xl p-4 border border-blue-100">
+                                    <p class="text-sm font-semibold text-blue-800 mb-2">💡 ວິທີແກ້ໄຂ / ຄໍາອະທິບາຍ:</p>
+                                    <div class="text-gray-700 leading-relaxed whitespace-pre-wrap">${item.explanation}</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            uiAnswersContainer.innerHTML = htmlContent;
+
+            // Render Footer Note
+            if (wrongAnswers.length > 0 && !isAnalyzingState) {
+                uiFooterNote.style.display = 'block';
+            } else {
+                uiFooterNote.style.display = 'none';
+            }
+
+            // ອັບເດດ Icons ຂອງ Lucide
+            lucide.createIcons();
+        }
+
+        // --- ຟັງຊັນສຳລັບຈັດການເຫດການຕ່າງໆ ---
+
+        // 1. ເປີດເລືອກໄຟລ໌
+        uiUploadBtn.addEventListener('click', () => {
+            uiFileInput.click();
+        });
+
+        // 2. ລຶບຮູບພາບ
+        window.removeImage = function(indexToRemove) {
+            imagesList = imagesList.filter((_, index) => index !== indexToRemove);
+            if (imagesList.length === 1 || imagesList.length === 0) {
+                // ຖ້າລຶບຮູບໝົດແລ້ວ ຫຼື ເຫຼືອໜ້ອຍ ໃຫ້ລຶບຜົນການກວດອອກພ້ອມ (ເພື່ອຄວາມງ່າຍໃນການໃຊ້ງານ)
+                wrongAnswers = [];
+            }
+            renderUI();
+        };
+
+        // 3. ສົ່ງອອກເປັນຮູບພາບ (html2canvas)
+        uiExportBtn.addEventListener('click', () => {
+            const element = document.getElementById('export-container');
+            if (window.html2canvas && element) {
+                isExportingState = true;
+                renderUI();
+                
+                const btnContainer = document.getElementById('export-btn-container');
+                if (btnContainer) btnContainer.style.display = 'none';
+
+                window.html2canvas(element, { scale: 2, backgroundColor: '#f9fafb' }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = 'ສະຫຼຸບຜົນການກວດບົດເສັງ.png';
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    
+                    isExportingState = false;
+                    if (btnContainer) btnContainer.style.display = 'flex';
+                    renderUI();
+                }).catch(err => {
+                    console.error('Error exporting image:', err);
+                    isExportingState = false;
+                    if (btnContainer) btnContainer.style.display = 'flex';
+                    renderUI();
+                });
+            }
+        });
+
+        // 4. ເອີ້ນໃຊ້ API AI (Gemini) ໂດຍມີ Retry
+        async function fetchWithRetry(url, options, retries = 5) {
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (error) {
+                    if (i === retries - 1) throw error;
+                    await new Promise(res => setTimeout(res, delays[i]));
+                }
+            }
+        }
+
+        async function analyzeImageWithAI(base64Data, mimeType) {
+            const apiKey = ""; // API Key ສຳລັບສະພາບແວດລ້ອມນີ້ (ປ່ອຍວ່າງໄວ້ ລະບົບຈະຈັດການເອງ)
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            const promptText = `ເຈົ້າແມ່ນອາຈານສອນຄະນິດສາດ. ຈົ່ງກວດເບິ່ງຮູບພາບໃບເສັງນີ້. ຊອກຫາສະເພາະ "ຂໍ້ທີ່ນັກຮຽນຕອບຜິດ" (ເຊິ່ງອາຈານຈະໝາຍກາກະບາດ ✗ ສີແດງ ຫຼື ຂີດທັບສີແດງ). ສຳລັບແຕ່ລະຂໍ້ທີ່ຜິດ, ໃຫ້ສະກັດເອົາ: 1. ລະຫັດຂໍ້ (id) ເປັນຕົວເລກ, 2. ຄໍາຖາມເຕັມໆ (question) (ບໍ່ຕ້ອງເອົາຄຳວ່າ 'ຂໍ້ທີ...' ມາໃສ່ທາງໜ້າ), 3. ຄໍາຕອບທີ່ນັກຮຽນເລືອກທີ່ຜິດ (student), 4. ຄໍາຕອບທີ່ຖືກຕ້ອງແທ້ໆ (correct), 5. ຄໍາອະທິບາຍວ່າເປັນຫຍັງຈຶ່ງຖືກ (explanation). **ສຳຄັນທີ່ສຸດ: ຖ້າຂໍ້ດັ່ງກ່າວເປັນການຄິດໄລ່, ໃຫ້ສະແດງວິທີແກ້ເປັນບາດກ້າວ (Step-by-step) ຕາມລຳດັບຢ່າງຊັດເຈນ ໂດຍໃຊ້ການຂຶ້ນແຖວໃໝ່ (newline) ໃນແຕ່ລະຂັ້ນຕອນໃຫ້ອ່ານງ່າຍ**. ຕອບເປັນພາສາລາວ.`;
+
+            const payload = {
+                contents: [{
+                    role: "user",
+                    parts: [
+                        { text: promptText },
+                        { inlineData: { mimeType: mimeType, data: base64Data.split(',')[1] } }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                id: { type: "INTEGER" },
+                                question: { type: "STRING" },
+                                student: { type: "STRING" },
+                                correct: { type: "STRING" },
+                                explanation: { type: "STRING" }
+                            }
+                        }
+                    }
+                }
+            };
+
+            const result = await fetchWithRetry(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            
+            const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (text) {
+                return JSON.parse(text);
+            }
+            return [];
+        }
+
+        // 5. ຈັດການເມື່ອມີການເລືອກໄຟລ໌ອັບໂຫຼດ
+        uiFileInput.addEventListener('change', async (event) => {
+            const files = Array.from(event.target.files);
+            if (files.length === 0) return;
+
+            errorMessage = null;
+            isAnalyzingState = true;
+            wrongAnswers = []; // ລຶບຂໍ້ມູນເກົ່າອອກ
+            renderUI();
+
+            // ອ່ານໄຟລ໌ເປັນ Base64
+            const newImages = await Promise.all(files.map(file => {
+                return new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve({ dataUrl: e.target.result, mimeType: file.type, name: file.name });
+                    reader.readAsDataURL(file);
+                });
+            }));
+
+            imagesList = newImages;
+            renderUI();
+
+            try {
+                let allResults = [];
+                for (const img of newImages) {
+                    const result = await analyzeImageWithAI(img.dataUrl, img.mimeType);
+                    if (Array.isArray(result)) {
+                        allResults = [...allResults, ...result];
+                    }
+                }
+                
+                // ກັ່ນຕອງເອົາແຕ່ຂໍ້ທີ່ບໍ່ຊໍ້າກັນ ແລະ ຈັດລຽງຕາມລຳດັບ
+                const uniqueResults = Array.from(new Map(allResults.map(item => [item.id, item])).values());
+                uniqueResults.sort((a, b) => a.id - b.id);
+                
+                wrongAnswers = uniqueResults;
+            } catch (error) {
+                console.error("AI Analysis failed:", error);
+                errorMessage = "ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ AI ເພື່ອວິເຄາະຮູບພາບ. ກະລຸນາລອງໃໝ່ອີກຄັ້ງ.";
+            } finally {
+                isAnalyzingState = false;
+                uiFileInput.value = ''; // Clear input
+                renderUI();
+            }
+        });
+
+        // --- ເລີ່ມຕົ້ນການເຮັດວຽກ (Initial Render) ---
+        renderUI();
+    </script>
+</body>
+</html>
